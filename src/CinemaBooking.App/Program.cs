@@ -16,6 +16,8 @@ var movie = new Movie
 var hall = new Hall("Hall 1", rows: 5, seatsPerRow: 8);
 var screening = new Screening(movie, hall, new DateTime(2026, 12, 10, 19, 30, 0), basePrice: 200m);
 
+screening.OpenSales();
+
 Console.WriteLine($"Screening: {screening}");
 Console.WriteLine($"Hall: {hall}\n");
 
