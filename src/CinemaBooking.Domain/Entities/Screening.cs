@@ -49,8 +49,15 @@ public class Screening
 
     public Ticket ReserveSeat(Seat seat, ITicketPricingStrategy pricing)
     {
-        ArgumentNullException.ThrowIfNull(seat);
         ArgumentNullException.ThrowIfNull(pricing);
+
+        return ReserveSeat(seat, pricing.CalculatePrice);
+    }
+
+    public Ticket ReserveSeat(Seat seat, Func<decimal, decimal> priceModifier)
+    {
+        ArgumentNullException.ThrowIfNull(seat);
+        ArgumentNullException.ThrowIfNull(priceModifier);
 
         if (Status != ScreeningStatus.SalesOpen)
             throw new InvalidOperationException("Seats can be reserved only while ticket sales are open.");
@@ -59,7 +66,7 @@ public class Screening
         if (IsSeatBooked(seat))
             throw new InvalidOperationException($"Seat ({seat}) is already booked.");
 
-        var ticket = new Ticket(seat, pricing.CalculatePrice(BasePrice));
+        var ticket = new Ticket(seat, priceModifier(BasePrice));
         _tickets.Add(ticket);
         return ticket;
     }
