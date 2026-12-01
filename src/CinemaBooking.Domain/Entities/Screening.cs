@@ -18,6 +18,8 @@ public class Screening
 
     public int AvailableSeatsCount => Hall.Capacity - _tickets.Count;
 
+    public bool IsSoldOut => this is { Status: ScreeningStatus.SalesOpen, AvailableSeatsCount: 0 };
+
     public Screening(Movie movie, Hall hall, DateTime startTime, decimal basePrice)
     {
         ArgumentNullException.ThrowIfNull(movie);
@@ -96,6 +98,24 @@ public class Screening
 
         Status = ScreeningStatus.Cancelled;
     }
+
+    public string GetScreeningStatusDescription() => Status switch
+    {
+        ScreeningStatus.Scheduled => "Screening is scheduled, ticket sales have not started yet",
+        ScreeningStatus.SalesOpen => "Ticket sales are open",
+        ScreeningStatus.Started => "Screening is in progress",
+        ScreeningStatus.Finished => "Screening has finished",
+        ScreeningStatus.Cancelled => "Screening was cancelled",
+        _ => "Unknown status"
+    };
+
+    public string GetAvailabilityDescription() => this switch
+    {
+        { Status: ScreeningStatus.SalesOpen, AvailableSeatsCount: 0 } => "Sold out",
+        { Status: ScreeningStatus.SalesOpen, AvailableSeatsCount: 1 } => "1 seat available",
+        { Status: ScreeningStatus.SalesOpen, AvailableSeatsCount: var free } => $"{free} seats available",
+        _ => "Ticket sales are closed"
+    };
 
     public override string ToString() =>
         $"{Movie.Title} | {Hall.Name} | {StartTime:yyyy-MM-dd HH:mm} | {Status}";

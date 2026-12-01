@@ -33,5 +33,12 @@ public class Movie
 
     public string? Description { get; init; }
 
+    public MovieCategory GetCategory() => Duration.TotalMinutes switch
+    {
+        < 90 => MovieCategory.Short,
+        <= 150 => MovieCategory.Standard,
+        _ => MovieCategory.Long
+    };
+
     public override string ToString() => $"{Title} ({Duration.TotalMinutes:0} min)";
 }
