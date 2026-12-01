@@ -3,11 +3,6 @@ using CinemaBooking.Domain.ValueObjects;
 
 namespace CinemaBooking.Domain.Entities;
 
-/// <summary>
-/// Сеанс: фільм + зал + час початку. Саме тут живуть правила бронювання.
-/// Колекція квитків інкапсульована: зовні її можна лише читати,
-/// а змінювати — тільки через ReserveSeat() і CancelReservation().
-/// </summary>
 public class Screening
 {
     private readonly List<Ticket> _tickets = [];
@@ -19,10 +14,11 @@ public class Screening
     public decimal BasePrice { get; }
     public ScreeningStatus Status { get; private set; } = ScreeningStatus.Scheduled;
 
-    /// <summary>Лише для читання: IReadOnlyCollection не має Add/Remove.</summary>
     public IReadOnlyCollection<Ticket> Tickets => _tickets;
 
     public int AvailableSeatsCount => Hall.Capacity - _tickets.Count;
+
+    public bool IsSoldOut => this is { Status: ScreeningStatus.SalesOpen, AvailableSeatsCount: 0 };
 
     public Screening(Movie movie, Hall hall, DateTime startTime, decimal basePrice)
     {
@@ -39,16 +35,21 @@ public class Screening
 
     public bool IsSeatBooked(Seat seat) => _tickets.Any(t => t.Seat == seat);
 
-    /// <summary>
-    /// Бронює місце й повертає квиток. Ціну рахує переданий pricing
-    /// (поліморфізм: підійде будь-яка реалізація ITicketPricingStrategy).
-    /// </summary>
+    public void OpenSales()
+    {
+        if (Status != ScreeningStatus.Scheduled)
+            throw new InvalidOperationException($"Cannot open sales for a screening in status {Status}.");
+
+        Status = ScreeningStatus.SalesOpen;
+    }
+
     public Ticket ReserveSeat(Seat seat, ITicketPricingStrategy pricing)
     {
+        ArgumentNullException.ThrowIfNull(seat);
         ArgumentNullException.ThrowIfNull(pricing);
 
-        if (Status != ScreeningStatus.Scheduled)
-            throw new InvalidOperationException("Seats can be reserved only before the screening starts.");
+        if (Status != ScreeningStatus.SalesOpen)
+            throw new InvalidOperationException("Seats can be reserved only while ticket sales are open.");
         if (!Hall.HasSeat(seat))
             throw new ArgumentException($"Seat ({seat}) does not exist in hall '{Hall.Name}'.", nameof(seat));
         if (IsSeatBooked(seat))
@@ -59,11 +60,14 @@ public class Screening
         return ticket;
     }
 
-    /// <summary>Скасовує бронювання. Після початку сеансу квитки не повертаються.</summary>
     public void CancelReservation(Seat seat)
     {
-        if (Status != ScreeningStatus.Scheduled)
+        ArgumentNullException.ThrowIfNull(seat);
+
+        if (Status is ScreeningStatus.Started or ScreeningStatus.Finished)
             throw new InvalidOperationException("Tickets cannot be returned after the screening has started.");
+        if (Status != ScreeningStatus.SalesOpen)
+            throw new InvalidOperationException("Ticket sales are not open.");
 
         var ticket = _tickets.FirstOrDefault(t => t.Seat == seat)
             ?? throw new InvalidOperationException($"Seat ({seat}) is not booked.");
@@ -73,19 +77,45 @@ public class Screening
 
     public void Start()
     {
-        if (Status != ScreeningStatus.Scheduled)
+        if (Status != ScreeningStatus.SalesOpen)
             throw new InvalidOperationException($"Cannot start a screening in status {Status}.");
 
-        Status = ScreeningStatus.InProgress;
+        Status = ScreeningStatus.Started;
     }
 
     public void Finish()
     {
-        if (Status != ScreeningStatus.InProgress)
+        if (Status != ScreeningStatus.Started)
             throw new InvalidOperationException($"Cannot finish a screening in status {Status}.");
 
         Status = ScreeningStatus.Finished;
     }
+
+    public void Cancel()
+    {
+        if (Status is not (ScreeningStatus.Scheduled or ScreeningStatus.SalesOpen))
+            throw new InvalidOperationException($"Cannot cancel a screening in status {Status}.");
+
+        Status = ScreeningStatus.Cancelled;
+    }
+
+    public string GetScreeningStatusDescription() => Status switch
+    {
+        ScreeningStatus.Scheduled => "Screening is scheduled, ticket sales have not started yet",
+        ScreeningStatus.SalesOpen => "Ticket sales are open",
+        ScreeningStatus.Started => "Screening is in progress",
+        ScreeningStatus.Finished => "Screening has finished",
+        ScreeningStatus.Cancelled => "Screening was cancelled",
+        _ => "Unknown status"
+    };
+
+    public string GetAvailabilityDescription() => this switch
+    {
+        { Status: ScreeningStatus.SalesOpen, AvailableSeatsCount: 0 } => "Sold out",
+        { Status: ScreeningStatus.SalesOpen, AvailableSeatsCount: 1 } => "1 seat available",
+        { Status: ScreeningStatus.SalesOpen, AvailableSeatsCount: var free } => $"{free} seats available",
+        _ => "Ticket sales are closed"
+    };
 
     public override string ToString() =>
         $"{Movie.Title} | {Hall.Name} | {StartTime:yyyy-MM-dd HH:mm} | {Status}";

@@ -1,22 +1,44 @@
 namespace CinemaBooking.Domain.Entities;
 
-/// <summary>Фільм, який показують у кінотеатрі.</summary>
 public class Movie
 {
+    private string _title = string.Empty;
+    private TimeSpan _duration;
+
     public Guid Id { get; } = Guid.NewGuid();
-    public string Title { get; }
-    public TimeSpan Duration { get; }
 
-    public Movie(string title, TimeSpan duration)
+    public required string Title
     {
-        if (string.IsNullOrWhiteSpace(title))
-            throw new ArgumentException("Movie title cannot be empty.", nameof(title));
-        if (duration <= TimeSpan.Zero)
-            throw new ArgumentOutOfRangeException(nameof(duration), "Movie duration must be positive.");
+        get => _title;
+        init
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                throw new ArgumentException("Movie title cannot be empty.", nameof(value));
 
-        Title = title.Trim();
-        Duration = duration;
+            _title = value.Trim();
+        }
     }
+
+    public required TimeSpan Duration
+    {
+        get => _duration;
+        init
+        {
+            if (value <= TimeSpan.Zero)
+                throw new ArgumentOutOfRangeException(nameof(value), "Movie duration must be positive.");
+
+            _duration = value;
+        }
+    }
+
+    public string? Description { get; init; }
+
+    public MovieCategory GetCategory() => Duration.TotalMinutes switch
+    {
+        < 90 => MovieCategory.Short,
+        <= 150 => MovieCategory.Standard,
+        _ => MovieCategory.Long
+    };
 
     public override string ToString() => $"{Title} ({Duration.TotalMinutes:0} min)";
 }
