@@ -1,79 +1,77 @@
+using CinemaBooking.App.Data;
 using CinemaBooking.Domain.Entities;
-using CinemaBooking.Domain.Pricing;
-using CinemaBooking.Domain.ValueObjects;
+using CinemaBooking.Domain.Repositories;
+using CinemaBooking.Domain.Statistics;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
-Console.WriteLine("=== Lab 3: Modern C# (Cinema Booking) ===\n");
+Console.WriteLine("=== Lab 4: Collections, Generics and LINQ (Cinema Booking) ===\n");
 
-var movie = new Movie
-{
-    Title = "Interstellar",
-    Duration = TimeSpan.FromMinutes(169),
-    Description = "A team of explorers travels through a wormhole in search of a new home for humanity."
-};
-var shortMovie = new Movie { Title = "Short Film", Duration = TimeSpan.FromMinutes(45) };
+var movies = new InMemoryRepository<Movie>();
+foreach (var movie in CinemaTestData.CreateMovies())
+    movies.Add(movie);
 
-Console.WriteLine("--- Movies: required, init, nullable Description, relational patterns ---");
-foreach (var m in new[] { movie, shortMovie })
-{
-    Console.WriteLine($"{m} -> category: {m.GetCategory()}");
-    Console.WriteLine($"  Description: {m.Description ?? "(no description)"}");
-}
+var screenings = new InMemoryRepository<Screening>();
+foreach (var screening in CinemaTestData.CreateScreenings(movies.GetAll().ToList(), CinemaTestData.CreateHalls()))
+    screenings.Add(screening);
 
-Console.WriteLine("\n--- Seat is a record: value equality ---");
-var seatA = new Seat(1, 1);
-var seatB = new Seat(1, 1);
-Console.WriteLine($"{seatA} == {seatB}: {seatA == seatB}");
-Console.WriteLine($"ReferenceEquals: {ReferenceEquals(seatA, seatB)}");
+Console.WriteLine($"Movies in repository: {movies.Count}");
+Console.WriteLine($"Screenings in repository: {screenings.Count}");
 
-var hall = new Hall("Hall 1", rows: 5, seatsPerRow: 8);
-var screening = new Screening(movie, hall, new DateTime(2026, 12, 10, 19, 30, 0), basePrice: 200m);
+var all = screenings.GetAll();
 
-Console.WriteLine("\n--- Screening status: switch expression ---");
-PrintStatus(screening);
-screening.OpenSales();
-PrintStatus(screening);
+Console.WriteLine("\n1. Screenings with open ticket sales (Where):");
+foreach (var screening in ScreeningStatistics.GetScreeningsWithOpenSales(all))
+    Console.WriteLine($"   {Describe(screening)}");
 
-screening.ReserveSeat(new Seat(1, 1), new RegularPricingStrategy());
-screening.ReserveSeat(new Seat(1, 2), new StudentPricingStrategy());
-Console.WriteLine($"Availability: {screening.GetAvailabilityDescription()}");
+Console.WriteLine("\n2. Top 5 screenings by revenue (OrderByDescending + Take):");
+foreach (var screening in ScreeningStatistics.GetTopByRevenue(all, 5))
+    Console.WriteLine($"   {Describe(screening)}");
 
-screening.Start();
-PrintStatus(screening);
-screening.Finish();
-PrintStatus(screening);
+Console.WriteLine($"\n3. Total revenue (Sum): {ScreeningStatistics.GetTotalRevenue(all):0.00} UAH");
 
-Console.WriteLine("\n--- Sold out: property pattern ---");
-var smallHall = new Hall("Hall 2", rows: 1, seatsPerRow: 2);
-var smallScreening = new Screening(shortMovie, smallHall, new DateTime(2026, 12, 11, 12, 0, 0), basePrice: 100m);
-smallScreening.OpenSales();
-var pricing = new RegularPricingStrategy();
-smallScreening.ReserveSeat(new Seat(1, 1), pricing);
-Console.WriteLine($"Availability: {smallScreening.GetAvailabilityDescription()} (IsSoldOut: {smallScreening.IsSoldOut})");
-smallScreening.ReserveSeat(new Seat(1, 2), pricing);
-Console.WriteLine($"Availability: {smallScreening.GetAvailabilityDescription()} (IsSoldOut: {smallScreening.IsSoldOut})");
+Console.WriteLine($"\n4. Average ticket price (SelectMany + Average): {ScreeningStatistics.GetAverageTicketPrice(all):0.00} UAH");
 
-Console.WriteLine("\n--- Cancelled screening ---");
-var cancelled = new Screening(movie, hall, new DateTime(2026, 12, 12, 20, 0, 0), basePrice: 180m);
-cancelled.OpenSales();
-cancelled.Cancel();
-PrintStatus(cancelled);
-Console.WriteLine($"Availability: {cancelled.GetAvailabilityDescription()}");
-Try(() => cancelled.ReserveSeat(new Seat(1, 1), pricing));
+Console.WriteLine("\n5. Tickets count per movie (GroupBy):");
+foreach (var sales in ScreeningStatistics.GetTicketsCountByMovie(all))
+    Console.WriteLine($"   {sales.MovieTitle,-18} {sales.TicketsSold,4}");
 
-static void PrintStatus(Screening screening) =>
-    Console.WriteLine($"{screening.Status,-10} -> {screening.GetScreeningStatusDescription()}");
+var soldSeats = ScreeningStatistics.GetSoldSeats(all);
+Console.WriteLine($"\n6. All sold seats (SelectMany): {soldSeats.Count} seats, first five: {string.Join("; ", soldSeats.Take(5))}");
+Console.WriteLine("   Most frequently sold seats (GroupBy on record Seat):");
+foreach (var seatSales in ScreeningStatistics.GetMostPopularSeats(all))
+    Console.WriteLine($"   {seatSales.Seat} sold {seatSales.TimesSold} times");
 
-static void Try(Action action)
-{
-    try
-    {
-        action();
-        Console.WriteLine("Unexpected: operation was allowed.");
-    }
-    catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
-    {
-        Console.WriteLine($"Rejected: {ex.Message}");
-    }
-}
+Console.WriteLine("\n7. Top 3 movies by tickets sold:");
+foreach (var sales in ScreeningStatistics.GetTopMoviesByTickets(all, 3))
+    Console.WriteLine($"   {sales.MovieTitle,-18} {sales.TicketsSold,4}");
+
+Console.WriteLine("\n8. Screenings with occupancy above 80% (Where + OrderByDescending):");
+foreach (var screening in ScreeningStatistics.GetScreeningsWithOccupancyAbove(all, 0.8))
+    Console.WriteLine($"   {Describe(screening)} | {screening.OccupancyRate:P0}");
+
+Console.WriteLine($"\n9. Is there a sold-out screening? (Any): {ScreeningStatistics.HasSoldOutScreening(all)}");
+Console.WriteLine($"   Do all cancelled screenings have no tickets? (All): {ScreeningStatistics.AllCancelledScreeningsHaveNoTickets(all)}");
+
+Console.WriteLine("\n10. Dictionary MovieTitle -> TicketsSold (ToDictionary):");
+var ticketsByTitle = ScreeningStatistics.GetTicketsSoldByMovieTitle(all);
+foreach (var (title, count) in ticketsByTitle)
+    Console.WriteLine($"   [{title}] = {count}");
+Console.WriteLine($"   Tickets for 'Dune: Part Two': {ticketsByTitle["Dune: Part Two"]}");
+
+Console.WriteLine("\n--- Repository.Remove ---");
+var cancelled = all.First(s => s.Status == ScreeningStatus.Cancelled);
+Console.WriteLine($"Before: {screenings.Count} screenings");
+Console.WriteLine($"Removed '{cancelled.Movie.Title}' (cancelled): {screenings.Remove(cancelled)}");
+Console.WriteLine($"After: {screenings.Count} screenings");
+
+Console.WriteLine("\n--- Deferred execution ---");
+var openNow = screenings.GetAll().Where(s => s.Status == ScreeningStatus.SalesOpen);
+Console.WriteLine($"Open screenings when the query was created: {openNow.Count()}");
+var extra = new Screening(movies.GetAll().First(), new Hall("Pop-up", rows: 3, seatsPerRow: 4), new DateTime(2026, 12, 20, 18, 0, 0), basePrice: 150m);
+extra.OpenSales();
+screenings.Add(extra);
+Console.WriteLine($"Open screenings after adding one more: {openNow.Count()}");
+
+static string Describe(Screening screening) =>
+    $"{screening.Movie.Title,-18} | {screening.Hall.Name,-6} | {screening.StartTime:MM-dd HH:mm} | {screening.Status,-9} | {screening.Tickets.Count,2}/{screening.Hall.Capacity,-2} | {screening.Revenue,8:0.00} UAH";

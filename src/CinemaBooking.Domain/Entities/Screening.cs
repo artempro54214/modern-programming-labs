@@ -18,6 +18,10 @@ public class Screening
 
     public int AvailableSeatsCount => Hall.Capacity - _tickets.Count;
 
+    public decimal Revenue => _tickets.Sum(t => t.Price);
+
+    public double OccupancyRate => (double)_tickets.Count / Hall.Capacity;
+
     public bool IsSoldOut => this is { Status: ScreeningStatus.SalesOpen, AvailableSeatsCount: 0 };
 
     public Screening(Movie movie, Hall hall, DateTime startTime, decimal basePrice)
