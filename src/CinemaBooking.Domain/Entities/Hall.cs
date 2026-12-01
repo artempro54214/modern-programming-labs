@@ -25,9 +25,12 @@ public class Hall
     }
 
     /// <summary>Чи існує таке місце в цьому залі.</summary>
-    public bool HasSeat(Seat seat) =>
-        seat.Row >= 1 && seat.Row <= Rows &&
+    public bool HasSeat(Seat seat)
+    {
+        ArgumentNullException.ThrowIfNull(seat);
+        return seat.Row >= 1 && seat.Row <= Rows &&
         seat.Number >= 1 && seat.Number <= SeatsPerRow;
+    }
 
     public override string ToString() => $"{Name} ({Rows}x{SeatsPerRow}, {Capacity} seats)";
 }

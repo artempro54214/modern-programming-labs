@@ -45,6 +45,7 @@ public class Screening
     /// </summary>
     public Ticket ReserveSeat(Seat seat, ITicketPricingStrategy pricing)
     {
+        ArgumentNullException.ThrowIfNull(seat);
         ArgumentNullException.ThrowIfNull(pricing);
 
         if (Status != ScreeningStatus.Scheduled)
@@ -62,6 +63,8 @@ public class Screening
     /// <summary>Скасовує бронювання. Після початку сеансу квитки не повертаються.</summary>
     public void CancelReservation(Seat seat)
     {
+        ArgumentNullException.ThrowIfNull(seat);
+
         if (Status != ScreeningStatus.Scheduled)
             throw new InvalidOperationException("Tickets cannot be returned after the screening has started.");
 
