@@ -7,7 +7,12 @@ Console.OutputEncoding = System.Text.Encoding.UTF8;
 Console.WriteLine("=== Lab 2: Cinema Booking (OOP) ===\n");
 
 // 1. Створюємо об'єкти предметної області (composition: Screening HAS Movie, Hall, Tickets)
-var movie = new Movie("Interstellar", TimeSpan.FromMinutes(169));
+var movie = new Movie
+{
+    Title = "Interstellar",
+    Duration = TimeSpan.FromMinutes(169),
+    Description = "A team of explorers travels through a wormhole in search of a new home for humanity."
+};
 var hall = new Hall("Hall 1", rows: 5, seatsPerRow: 8);
 var screening = new Screening(movie, hall, new DateTime(2026, 12, 10, 19, 30, 0), basePrice: 200m);
 
