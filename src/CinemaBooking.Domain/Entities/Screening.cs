@@ -1,3 +1,4 @@
+using CinemaBooking.Domain.Exceptions;
 using CinemaBooking.Domain.Pricing;
 using CinemaBooking.Domain.ValueObjects;
 
@@ -62,9 +63,9 @@ public class Screening
         if (Status != ScreeningStatus.SalesOpen)
             throw new InvalidOperationException("Seats can be reserved only while ticket sales are open.");
         if (!Hall.HasSeat(seat))
-            throw new ArgumentException($"Seat ({seat}) does not exist in hall '{Hall.Name}'.", nameof(seat));
+            throw new ArgumentOutOfRangeException(nameof(seat), $"Seat ({seat}) does not exist in hall '{Hall.Name}'.");
         if (IsSeatBooked(seat))
-            throw new InvalidOperationException($"Seat ({seat}) is already booked.");
+            throw new DomainRuleViolationException(DomainRules.SeatAlreadyBooked, $"Seat ({seat}) is already booked.");
 
         var ticket = new Ticket(seat, priceModifier(BasePrice));
         _tickets.Add(ticket);

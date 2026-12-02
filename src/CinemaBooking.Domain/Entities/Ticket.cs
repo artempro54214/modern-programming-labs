@@ -11,6 +11,7 @@ public class Ticket
 
     public Ticket(Seat seat, decimal price)
     {
+        ArgumentNullException.ThrowIfNull(seat);
         if (price <= 0)
             throw new ArgumentOutOfRangeException(nameof(price), "Ticket price must be greater than zero.");
 

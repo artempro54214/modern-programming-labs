@@ -28,7 +28,17 @@ public class BookingService
     {
         ArgumentNullException.ThrowIfNull(screening);
 
-        var ticket = screening.ReserveSeat(seat, priceModifier);
+        Ticket ticket;
+        try
+        {
+            ticket = screening.ReserveSeat(seat, priceModifier);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            _logger($"Ticket purchase failed: {ex.Message}");
+            throw;
+        }
+
         _logger($"Ticket purchased: {ticket} for '{screening.Movie.Title}'");
 
         OnTicketPurchased(new TicketPurchasedEventArgs(screening, ticket));
